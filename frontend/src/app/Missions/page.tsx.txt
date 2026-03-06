@@ -1,0 +1,95 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+
+// 定義任務資料結構（簡化版本）
+interface MissionObject {
+  missionID: string;
+  title: string;
+  description: string;
+  rd: string;
+  status: string;
+  startDate: string;
+  endDate: string;
+}
+
+interface ListDataInterface {
+  success: boolean;
+  data: MissionObject[];
+  meta: {
+    currentPage: number;
+    pageCount: number;
+    totalCount: number;
+    limit: number;
+  };
+}
+
+const listDataInit: ListDataInterface = {
+  success: false,
+  data: [],
+  meta: {
+    currentPage: 0,
+    pageCount: 0,
+    totalCount: 0,
+    limit: 0,
+  },
+};
+
+export default function MissionsPage() {
+  const [listData, setListData] = useState<ListDataInterface>(listDataInit);
+  const searchParams = useSearchParams();
+  let page: number = searchParams.get('page') ? +(searchParams.get('page') as string) : 1;
+  page = page || 1;
+
+  useEffect(() => {
+    fetch(`/api/missions?page=${page}`)
+      .then((r) => r.json())
+      .then((result) => setListData(result))
+      .catch((err) => console.error(err));
+  }, [page]);
+
+  return (
+    <div className="flex flex-wrap -mx-4">
+      <div className="w-full px-4">
+        <table className="min-w-full divide-y divide-gray-200 border border-gray-300">
+          {/* 標題列 */}
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">MissionID</th>
+              <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Title</th>
+              <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Description</th>
+              <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Engineer</th>
+              <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Status</th>
+              <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Start</th>
+              <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">End</th>
+            </tr>
+          </thead>
+
+          {/* 內容列 */}
+          <tbody className="bg-white divide-y divide-gray-200">
+            {listData.data.length > 0 ? (
+              listData.data.map((m) => (
+                <tr key={m.missionID} className="odd:bg-gray-50">
+                  <td className="px-4 py-2 text-sm">{m.missionID}</td>
+                  <td className="px-4 py-2 text-sm">{m.title}</td>
+                  <td className="px-4 py-2 text-sm">{m.description}</td>
+                  <td className="px-4 py-2 text-sm">{m.rd}</td>
+                  <td className="px-4 py-2 text-sm">{m.status}</td>
+                  <td className="px-4 py-2 text-sm">{m.startDate}</td>
+                  <td className="px-4 py-2 text-sm">{m.endDate}</td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={7} className="text-center py-6 text-gray-500 text-sm">
+                  尚無任務資料
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

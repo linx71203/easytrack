@@ -1,0 +1,176 @@
+// 程式檔案：backend/src/project/controllers/project.test.controller.ts
+// 層次與職責：請求協調與處理層（Controllers Layer）[1, 2]。
+// 核心職責是執行身份模擬契約 [3]，並呼叫 Models Layer 來驗證業務契約 [2]。
+// 核心契約與依賴：
+// 1. 身份模擬契約：硬編碼 Admin 身份來執行操作，繞過 JWT 驗證 [3]。
+// 2. 契約驗證：呼叫 Models 層並根據結果回傳預期的核心錯誤碼 (例如 40401, 40001) [4, 5]。
+// 3. 類型轉換：在呼叫 Models 前，必須呼叫 toDBId 實施 ID 資料類型轉換契約 [6, 7].
+// JSDoc 規範：必須用於所有公開函式 [8]。
+
+// ===============程式碼本體=================
+import {Request, Response} from "express";
+import mysql from "mysql2/promise";
+
+// 引入 Models (步驟 5, 6, 7)
+import {ProjectModel} from "../models/project.model.js"; // [9]
+import {ProjectAttachmentModel} from "../models/project.attachment.model.js"; // [10]
+import {ProjectHistoryModel} from "../models/project.history.model.js"; // [11]
+
+// 引入 Constants 和 Errors (步驟 1, 2)
+import {ROLE_IDS, HISTORY_CHANGE_TYPES} from "../types/system.constants.js"; // [12, 13]
+import {PROJECT_ERROR_CODES} from "../types/error.types.js"; // [5]
+
+// 引入 Utils (步驟 4)
+import {toDBId} from "../utils/id.converter.js"; // [14]
+
+/**
+ * E2E 測試使用的模擬使用者身份 (System Admin 身份，UserID 1, RoleID 1)
+ * 此定義符合身份模擬契約 [3]，並使用 ROLE_IDS.ADMIN (值為 1) 來遵守 DB 契約依據 [15, 16]。
+ */
+const MOCK_ADMIN_USER = {
+  userID: "1", // CoreID string 類型 [17]
+  dbUserID: ROLE_IDS.ADMIN, // DB number 類型 (Admin RoleID = 1) [15]
+  roleID: ROLE_IDS.ADMIN, // RoleID 1
+  roleName: "System Admin",
+};
+
+/**
+ * ProjectTestController 負責專門的 E2E 測試案例
+ */
+export class ProjectTestController {
+  private pool: mysql.Pool;
+  private projectModel: ProjectModel;
+  private projectHistoryModel: ProjectHistoryModel;
+  private projectAttachmentModel: ProjectAttachmentModel;
+
+  constructor(pool: mysql.Pool) {
+    this.pool = pool;
+    this.projectModel = new ProjectModel(pool);
+    this.projectHistoryModel = new ProjectHistoryModel(pool);
+    this.projectAttachmentModel = new ProjectAttachmentModel(pool);
+  }
+
+  /**
+   * 輔助函式：處理 ID 轉換和驗證失敗的錯誤回傳
+   */
+  private handleIdConversionError(res: Response, error: unknown): Response {
+    if (
+      error instanceof Error &&
+      error.message.includes("[ID Conversion Error]")
+    ) {
+      // 實施 V1 ID 資料類型轉換契約驗證：回傳 40001 VALIDATION_FAILED 錯誤 [4]
+      return res
+        .status(400)
+        .json(PROJECT_ERROR_CODES.BAD_REQUEST.VALIDATION_FAILED);
+    }
+
+    // 捕獲所有未處理的底層錯誤，例如 DB 錯誤 [18]
+    console.error("Internal Server Error:", error);
+    return res
+      .status(500)
+      .json({message: "Internal Server Error during test execution."});
+  }
+
+  /**
+   * 測試案例 1: 驗證 Model 5 (軟刪除與數據過濾 V2) 和 Model 7 (歷史記錄)
+   */
+  public testSoftDeleteV2 = async (
+    req: Request,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const projectIDCoreId = req.params.projectID;
+      // 實施 V1 契約：ID 資料類型轉換契約 [14]
+      const projectId = toDBId(projectIDCoreId, "ProjectID"); // 如果 CoreID 無效，這裡會拋出錯誤並被 catch 區塊處理為 40001
+
+      // 1. 執行軟刪除 (Model 5: softDelete) [19]
+      const softDeleteSuccess = await this.projectModel.softDelete(projectId);
+
+      if (!softDeleteSuccess) {
+        // 如果刪除失敗 (例如，專案 ID 不存在或已被刪除，affectedRows = 0)，遵循數據過濾契約
+        return res.status(404).json(PROJECT_ERROR_CODES.NOT_FOUND); // 40401 [4]
+      }
+
+      // 2. 驗證 Model 5 的數據過濾契約
+      // findByID 必須在 SQL 中包含 WHERE DeletedAt IS NULL [20]
+      const projectAfterDelete = await this.projectModel.findByID(projectId);
+
+      if (projectAfterDelete === null) {
+        // V2 契約通過：findByID 成功過濾掉已軟刪除的記錄
+
+        // 3. 驗證 Model 7 的歷史記錄寫入契約 [21]
+        await this.projectHistoryModel.recordChange({
+          ProjectID: projectId,
+          // 【修正點】：使用正確的 MOCK_ADMIN_USER.dbUserID (值為 1)
+          ChangedByUserID: MOCK_ADMIN_USER.dbUserID,
+          ChangeType: HISTORY_CHANGE_TYPES.PROJECT_DELETED, // [13]
+          Detail: `Project soft-deleted during E2E test by User ${MOCK_ADMIN_USER.userID}`,
+          OldValue: null,
+          NewValue: null,
+        });
+
+        // 回傳預期的業務層錯誤碼，證明 V2 契約生效 [4]
+        res.status(404).json({
+          code: PROJECT_ERROR_CODES.NOT_FOUND.code, // 40401
+          message:
+            "V2 PASS: Soft delete successful and data filtering contract upheld.",
+        });
+      } else {
+        // 契約失敗：findByID 仍能找到記錄 (系統邏輯錯誤)
+        res.status(500).json({
+          code: 50000,
+          message:
+            "V2 FAIL: Data Filtering Contract Failed - findByID found a record after softDelete.",
+        });
+      }
+    } catch (error) {
+      // 處理所有 ID 轉換錯誤 (V1 失敗) 和其他底層錯誤 (如 DB 錯誤)
+      return this.handleIdConversionError(res, error);
+    }
+  };
+
+  /**
+   * 測試案例 2: 驗證 Model 6 的 T4A 附件轉讓契約 [22]
+   */
+  public testTransferAttachment = async (
+    req: Request,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const {
+        projectId: projectIdCoreId,
+        oldPmId: oldPmIdCoreId,
+        newPmId: newPmIdCoreId,
+      } = req.body;
+
+      // 實施 ID 資料類型轉換契約 (V1)
+      const projectId = toDBId(projectIdCoreId, "ProjectID");
+      const oldPmId = toDBId(oldPmIdCoreId, "OldPmID");
+      const newPmId = toDBId(newPmIdCoreId, "NewPmID");
+
+      // 執行 T4A 附件轉讓 (Model 6: transferAttachments) [22]
+      const success = await this.projectAttachmentModel.transferAttachments(
+        projectId,
+        oldPmId,
+        newPmId
+      );
+
+      // 轉讓成功證明 T4A 附件轉讓契約生效
+      if (success) {
+        res.status(200).json({
+          success: true,
+          message:
+            "T4A PASS: Attachment transfer executed successfully. Affected rows > 0.",
+        });
+      } else {
+        res.status(200).json({
+          success: false,
+          message:
+            "T4A PASS: transferAttachments executed, but no attachments were affected (Affected rows = 0).",
+        });
+      }
+    } catch (error) {
+      return this.handleIdConversionError(res, error);
+    }
+  };
+}

@@ -1,0 +1,175 @@
+以下是 README.md 範例，專門說明這個路由檔案的用途、API 規格與參數，並保持清晰結構，方便開發者快速理解：
+
+📌 Dashboard Routes 說明
+檔案位置
+backend/src/Dashboard/routes/dashboard.routes.ts
+
+層次與職責
+
+層次：API 路由層 (Routes Layer)
+核心職責：定義 Dashboard 模組的 API 端點，並支援 JWT 驗證與角色權限控制。
+
+
+✅ 功能概述
+此路由檔案負責提供 Dashboard 模組的 API，包括：
+
+基於角色的 Dashboard 首頁
+Kanban 看板
+甘特圖視覺化
+任務搜尋與篩選
+專案進度與趨勢
+熱門標籤與優先級分析
+
+
+🔐 驗證與授權
+
+JWT 驗證：所有 API 需透過 JWT Middleware 取得 req.user。
+角色控制：部分 API 根據角色返回不同資料（Admin、PM、RD、QA 等）。
+
+
+📂 路由列表
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+HTTP 方法路徑功能說明GET/api/dashboard/home基於角色的 Dashboard 首頁GET/api/dashboard/projects/:projectId/kanbanKanban 看板資料PUT/api/dashboard/missions/:missionId/status更新任務狀態GET/api/dashboard/projects/:projectId/gantt甘特圖資料GET/api/dashboard/missions/search搜尋與篩選任務GET/api/dashboard/projects/:projectId/progress專案進度資料GET/api/dashboard/projects/:projectId/progress/trend進度趨勢資料GET/api/dashboard/projects/:projectId/tags/analysis熱門標籤分析GET/api/dashboard/projects/:projectId/priority/analysis優先級分佈分析GET/api/dashboard/dashboard/:projectId取得指定專案 Dashboard
+
+📌 API 詳細說明
+1. 基於角色的 Dashboard 首頁
+GET /api/dashboard/home
+
+說明：根據使用者角色返回不同的 Dashboard 資料。
+
+角色對應內容：
+
+Admin：系統全局統計
+PM：專案進度
+RD：我被指派的任務
+QA：待測試任務
+
+
+
+回應範例：
+JSON{  "success": true,  "data": {    "projects": [...],    "tasks": [...]  }}顯示更多行
+
+2. Kanban 看板
+GET /api/dashboard/projects/:projectId/kanban
+
+參數：
+
+projectId (Path)：專案 ID
+
+
+3. 更新任務狀態
+PUT /api/dashboard/missions/:missionId/status
+
+參數：
+
+missionId (Path)：任務 ID
+status (Body)：新狀態（必填）
+
+回應範例：
+JSON{  "success": true,  "message": "任務狀態更新成功"顯示更多行
+
+4. 甘特圖資料
+GET /api/dashboard/projects/:projectId/gantt
+
+
+5. 任務搜尋與篩選
+GET /api/dashboard/missions/search
+
+Query 支援：
+
+projectId
+assigneeId
+status
+priority
+tags (逗號分隔)
+keyword
+startDate
+endDate
+
+
+6. 專案進度與趨勢
+GET /api/dashboard/projects/:projectId/progress
+GET /api/dashboard/projects/:projectId/progress/trend
+
+注意：trend 需提供 startDate 和 endDate。
+
+7. 熱門標籤與優先級分析
+GET /api/dashboard/projects/:projectId/tags/analysis
+GET /api/dashboard/projects/:projectId/priority/analysis
+
+
+8. 取得指定專案 Dashboard
+GET /api/dashboard/dashboard/:projectId
+
+
+⚠️ 錯誤處理
+
+BusinessError：回傳業務錯誤碼與訊息。
+系統錯誤：回傳 500 與預設錯誤訊息。
+
+
+✅ 開發注意事項
+
+所有 API 須透過 JWT Middleware 取得 req.user。
+角色控制邏輯集中於 getRoleBasedDashboard。
+錯誤處理統一使用 handleError()。
+

@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Landing Page Partners 輪播動畫 */
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marquee 20s linear infinite;
+}
+
+/* Landing Page 對話框動畫 */
+@keyframes bubbleBreathing {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-8px) scale(1.015);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes arrowBounceSoft {
+  0% {
+    transform: translate(-50%, 0);
+  }
+  40% {
+    transform: translate(-50%, -5px);
+  }
+  100% {
+    transform: translate(-50%, 0);
+  }
+}
+
+.animate-bubbleBreathing {
+  animation: bubbleBreathing 2.5s cubic-bezier(0.45, 0.05, 0.2, 0.98) infinite;
+}
+
+.animate-arrowBounceSoft {
+  animation: arrowBounceSoft 2.5s cubic-bezier(0.45, 0.05, 0.2, 0.98) infinite;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+
+.btn-primary {
+  /* 寬高和內距 */
+  @apply w-[131px] h-[40px] p-2 rounded-[8px];
+  
+  /* 文字和背景顏色 */
+  @apply text-white text-[17px] bg-[#1AA1D9];
+  
+  /* 懸浮效果 (Hover) */
+  @apply hover:bg-[#114574]; /* 注意：@apply 處理 hover 樣式的方式是直接套用 hover Class */
+  
+  /* 游標效果 */
+  @apply cursor-pointer;
+  
+  /* 可選：增加過渡效果 */
+  @apply transition duration-150 ease-in-out;
+}
+
+.card-base {
+  /* 核心：白色背景、圓角、輕微陰影 */
+  @apply bg-white rounded-[8px] shadow-md; 
+    
+  /* 可選：輕微的邊框讓它在白色背景上更清晰 */
+  @apply border border-gray-100;
+
+  @apply  p-3;
+}

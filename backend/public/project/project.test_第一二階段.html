@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Easytrack E2E 後門測試頁面 (Model 5-7 契約驗證)</title>
+    <style>
+      body {
+        font-family: "Arial", "Microsoft JhengHei", sans-serif;
+        padding: 20px;
+        background-color: #f4f4f9;
+      }
+      h1,
+      h2 {
+        color: #333;
+        border-bottom: 2px solid #ddd;
+        padding-bottom: 5px;
+      }
+      button {
+        padding: 10px 20px;
+        margin: 8px 5px;
+        cursor: pointer;
+        border-radius: 5px;
+        font-weight: bold;
+        transition: background-color 0.3s;
+      }
+      .run-btn {
+        background-color: #007bff;
+        color: white;
+        border: none;
+      }
+      .run-btn:hover {
+        background-color: #0056b3;
+      }
+      .result-container {
+        margin-top: 15px;
+        padding: 15px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+        white-space: pre-wrap;
+      }
+      .success {
+        background-color: #d4edda;
+        color: #155724;
+        border-color: #c3e6cb;
+      }
+      .fail {
+        background-color: #f8d7da;
+        color: #721c24;
+        border-color: #f5c6cb;
+      }
+      .info {
+        background-color: #fff3cd;
+        color: #856404;
+        border-color: #ffeeba;
+      }
+      .data-input {
+        padding: 8px;
+        margin: 5px 10px 5px 0;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        display: inline-block;
+        width: 100px;
+      }
+      .user-list {
+        border: 1px dashed #007bff;
+        padding: 10px;
+        margin-bottom: 20px;
+        background-color: #e9f5ff;
+      }
+      .test-group {
+        margin-bottom: 30px;
+        border: 1px solid #ddd;
+        padding: 15px;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Easytrack 後端契約驗收單 👷 (E2E 測試)</h1>
+    <p class="info">
+      目標：透過專門的測試路由 (/api/v1/projects/test/)，驗證 Models Layer (步驟
+      5-7) 的契約實施 [2]。
+    </p>
+
+    <!-- 核心使用者列表 -->
+    <div class="user-list">
+      <strong>📋 目前系統內有這些人 (用於測試 T4A 轉讓 [26])：</strong>
+      <p>
+        Admin: ID "1" | **舊 PM:** Jane Doe ID **"2"** | RDL: Tom Smith ID "3" |
+        RD: Alice Johnson ID "4"
+      </p>
+      <p>新增 PM: Jane New ID **"8"** (假設此為新 PM 的 CoreID)。</p>
+      <p>
+        測試目標：Project ID **"1"** (Owner 是 Jane Doe "2")。附件 ID "1" 由
+        Jane Doe "2" 上傳 [27]。
+      </p>
+    </div>
+
+    <!-- 測試數據設定 -->
+    <div class="test-group">
+      <h2>測試參數設定 (ID 必須是 string CoreID 格式 [28, 29])</h2>
+
+      <label>軟刪除 Project ID (用 "1" 測 PASS, 用 "999" 測 404):</label>
+      <input
+        type="text"
+        id="projectIdSoftDelete"
+        value="1"
+        class="data-input" />
+
+      <label>ID 轉換測試 (用 "abc" 測 FAIL):</label>
+      <input
+        type="text"
+        id="projectIdInvalid"
+        value="abc"
+        class="data-input" /><br />
+
+      <label>T4A 舊 PM ID (Jane Doe):</label>
+      <input type="text" id="oldPmId" value="2" class="data-input" />
+
+      <label>T4A 新 PM ID (Jane New):</label>
+      <input type="text" id="newPmId" value="8" class="data-input" />
+    </div>
+
+    <!-- 測試執行區 -->
+    <div class="test-group">
+      <h2>🧪 契約驗證區 (點了就會送出請求)</h2>
+
+      <!-- V2 數據過濾契約測試 -->
+      <button
+        class="run-btn"
+        onclick="runTestV2('projectIdSoftDelete', 'result-v2')">
+        跑 V2 PASS 測試：軟刪除 & 過濾 (Model 5/7)
+      </button>
+      <div id="result-v2" class="result-container info">
+        Model 5/7 V2 PASS 測試結果...
+      </div>
+
+      <!-- V1 ID 轉換契約測試 -->
+      <button
+        class="run-btn"
+        onclick="runTestV2('projectIdInvalid', 'result-v2-invalid')">
+        跑 V1 FAIL 測試：無效 ID 轉換 (Model 4)
+      </button>
+      <div id="result-v2-invalid" class="result-container info">
+        Model 4 V1 FAIL 測試 (40001) 結果...
+      </div>
+
+      <!-- T4A 轉讓契約測試 -->
+      <button class="run-btn" onclick="runTestT4A()">
+        跑 T4A 測試：附件轉讓 (Model 6)
+      </button>
+      <div id="result-t4a" class="result-container info">
+        Model 6 T4A 轉讓測試結果...
+      </div>
+    </div>
+
+    <script>
+      const BASE_URL = "http://localhost:4000/api/v1/projects/test";
+
+      /** 轉換結果顯示得更口語化 */
+      function displayResult(divId, isSuccess, title, responseData) {
+        const resultDiv = document.getElementById(divId);
+        resultDiv.className = `result-container ${
+          isSuccess ? "success" : "fail"
+        }`;
+
+        const httpStatus = responseData.status || "N/A";
+        const errorCode = responseData.code || "N/A";
+
+        let html = `<strong>${title}</strong><br>`;
+        html += `✅ **狀態碼：** HTTP ${httpStatus} <br>`;
+        html += `⚠️ **錯誤碼 (Code)：** ${errorCode} <br>`;
+        html += `💬 **後端回傳訊息：** <pre>${
+          responseData.message || JSON.stringify(responseData, null, 2)
+        }</pre>`;
+
+        resultDiv.innerHTML = html;
+      }
+
+      // ----------------------------------------------------
+      // 測試案例 1: V2 軟刪除與數據過濾 & V1 ID 轉換
+      // ----------------------------------------------------
+      async function runTestV2(inputId, resultDivId) {
+        const projectIdCoreId = document.getElementById(inputId).value;
+        document.getElementById(resultDivId).className =
+          "result-container info";
+        document.getElementById(
+          resultDivId
+        ).innerHTML = `正在送出請求，目標 Project ID: ${projectIdCoreId} ...`;
+
+        try {
+          const response = await fetch(
+            `${BASE_URL}/softDelete/${projectIdCoreId}`,
+            {method: "POST"}
+          );
+          const data = await response.json();
+
+          let isSuccess = false;
+          let message = "測試失敗";
+
+          if (/^\d+$/.test(projectIdCoreId)) {
+            // 驗證是否為數字字串 (CoreID 合法格式)
+            // PASS 情境: 驗證軟刪除與數據過濾契約 V2 (預期 40401)
+            if (response.status === 404 && data.code === 40401) {
+              isSuccess = true;
+              message = `V2 契約驗收成功！後端已成功軟刪除 Project ID ${projectIdCoreId}，並執行數據過濾 (Model 5)，回傳預期的 40401 找不到錯誤碼 [5]。`;
+            } else {
+              message = `V2 契約驗收失敗！預期收到 HTTP 404/錯誤碼 40401，但實際收到 ${
+                response.status
+              }/${data.code || "N/A"}。`;
+            }
+          } else {
+            // FAIL 情境: 驗證 ID 轉換契約 V1 (預期 40001) [5]
+            const expectedCode = 40001; // VALIDATION_FAILED [11]
+            if (response.status === 400 && data.code === expectedCode) {
+              isSuccess = true;
+              message = `V1 契約驗收成功！輸入無效 CoreID "${projectIdCoreId}"，後端 ID 轉換器 (Utils Layer) 正確攔截，回傳預期的 40001 驗證失敗錯誤碼 [5]。`;
+            } else {
+              message = `V1 契約驗收失敗！預期收到 HTTP 400/錯誤碼 40001，但實際收到 ${
+                response.status
+              }/${data.code || "N/A"}。ID 轉換器可能失效。`;
+            }
+          }
+
+          displayResult(resultDivId, isSuccess, message, {
+            status: response.status,
+            ...data,
+          });
+        } catch (error) {
+          displayResult(resultDivId, false, `❌ 慘了！測試連線失敗！`, {
+            status: "N/A",
+            error: error.message + " (請確認後端 npm run dev 啟動了嗎？)",
+          });
+          console.error(error);
+        }
+      }
+
+      // ----------------------------------------------------
+      // 測試案例 2: T4A 附件轉讓 (Model 6)
+      // ----------------------------------------------------
+      async function runTestT4A() {
+        const projectIdCoreId = document.getElementById(
+          "projectIdSoftDelete"
+        ).value;
+        const oldPmId = document.getElementById("oldPmId").value;
+        const newPmId = document.getElementById("newPmId").value;
+        const resultDivId = "result-t4a";
+
+        document.getElementById(resultDivId).className =
+          "result-container info";
+        document.getElementById(
+          resultDivId
+        ).innerHTML = `正在發起 T4A 轉讓交易：把 Project ${projectIdCoreId} 裡屬於舊 PM ${oldPmId} 的附件，轉給新 PM ${newPmId} ...`;
+
+        const payload = {
+          projectId: projectIdCoreId,
+          oldPmId: oldPmId,
+          newPmId: newPmId,
+        };
+
+        try {
+          const response = await fetch(`${BASE_URL}/transferAttachment`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json();
+
+          if (response.status === 200) {
+            // 轉讓成功證明 Model 6 的 T4A 附件轉讓契約生效 [24, 25]
+            const affectedMsg = data.success
+              ? "成功轉讓至少一筆附件！"
+              : "轉讓成功執行，但沒有附件需要變更 (Affected Rows = 0)。";
+
+            displayResult(
+              resultDivId,
+              true,
+              `T4A 契約 PASS：Model 6 轉讓方法被正確呼叫。`,
+              {
+                status: response.status,
+                ...data,
+                verification:
+                  affectedMsg +
+                  "\n\n⚠️ 最終確認：請手動查詢資料庫 ProjectAttachments 表，驗證 UploadedByUserID 是否已從 " +
+                  oldPmId +
+                  " 變成了 " +
+                  newPmId +
+                  "。",
+              }
+            );
+          } else {
+            displayResult(resultDivId, false, `T4A 契約 FAIL：請求失敗！`, {
+              status: response.status,
+              ...data,
+            });
+          }
+        } catch (error) {
+          displayResult(resultDivId, false, `❌ 慘了！T4A 測試連線失敗！`, {
+            status: "N/A",
+            error: error.message,
+          });
+          console.error(error);
+        }
+      }
+    </script>
+  </body>
+</html>

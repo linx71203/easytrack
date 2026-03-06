@@ -1,0 +1,48 @@
+// 程式檔案：backend/src/project/routes/project.test.routes.ts
+// 層次與職責：流程控制與整合層（Routes Layer）。
+// 核心職責是為 E2E 測試建立專門的 API 接口 (Dedicated Test Route)，繞過 JWT 認證 [2]。
+// 核心契約與依賴：
+// 1. 專門測試路由契約：此路由不掛載 authenticate 或 authorize 中介軟體 [2]。
+// 2. JSDoc 規範：必須用於所有匯出 (export) 的常數、介面或類型別名 [3]。
+
+// ===============程式碼本體=================
+import {Router} from "express";
+import {ProjectTestController} from "../controllers/project.test.controller.js";
+import mysql from "mysql2/promise";
+
+/**
+ * 建立專案 E2E 測試路由的工廠函數 (Dedicated Test Route)。
+ * 此路由將掛載到 /api/v1/projects/test/ 路徑 (見 app.ts) [4]。
+ * @param pool 資料庫連線池物件
+ * @returns 設定好的 Express Router
+ */
+export const createProjectTestRoutes = (pool: mysql.Pool): Router => {
+  const router = Router();
+
+  // 建立測試控制器實例
+  const projectTestController = new ProjectTestController(pool);
+
+  // ----------------------------------------------------------------
+  // 測試案例 1: 驗證 Model 5/7 (軟刪除與數據過濾契約 V2)
+  // ----------------------------------------------------------------
+  /**
+   * POST /softDelete/{projectID}
+   * 預期：驗證軟刪除後 findByID (Model 5) 自動過濾，並由 Controller 回傳 40401 [5]。
+   */
+  router.post("/softDelete/:projectID", projectTestController.testSoftDeleteV2);
+
+  // ----------------------------------------------------------------
+  // 測試案例 2: 驗證 Model 6 (T4A 附件轉讓契約)
+  // ----------------------------------------------------------------
+  /**
+   * POST /transferAttachment
+   * 預期：驗證 ProjectAttachmentModel.transferAttachments (Model 6) 成功執行 T4A 轉讓 [6]。
+   * 請求體: { projectId: CoreID, oldPmId: CoreID, newPmId: CoreID }
+   */
+  router.post(
+    "/transferAttachment",
+    projectTestController.testTransferAttachment
+  );
+
+  return router;
+};
